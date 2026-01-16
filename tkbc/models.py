@@ -35,6 +35,7 @@ class TKBCModel(nn.Module, ABC):
         if chunk_size < 0:
             chunk_size = self.sizes[2]
         ranks = torch.ones(len(queries))
+        total_scores = torch.tensor([]).to('cuda')
         with torch.no_grad():
             c_begin = 0
             while c_begin < self.sizes[2]:
@@ -109,13 +110,15 @@ class TKBCModel(nn.Module, ABC):
 
                     # set filtered and true scores to -1e6 to be ignored
                     # take care that scores are chunked
+                    filter_out = []
                     for i, query in enumerate(these_queries):
                         if queries.shape[1]>4:
                             filter_out = filters[int(query[0]), int(query[1]), query[3], query[4]]
-                            filter_out += [int(queries[b_begin + i, 2])]                            
-                        else:    
-                            filter_out = filters[(query[0].item(), query[1].item(), query[3].item())]
-                            filter_out += [queries[b_begin + i, 2].item()]
+                            filter_out += [int(queries[b_begin + i, 2])]
+                        else:
+                            if (query[0].item(), query[1].item(), query[3].item()) in filters:
+                                filter_out = filters[(query[0].item(), query[1].item(), query[3].item())]
+                                filter_out += [queries[b_begin + i, 2].item()]
                         if chunk_size < self.sizes[2]:
                             filter_in_chunk = [
                                 int(x - c_begin) for x in filter_out
@@ -124,6 +127,9 @@ class TKBCModel(nn.Module, ABC):
                             scores[i, torch.LongTensor(filter_in_chunk)] = -1e6
                         else:
                             scores[i, torch.LongTensor(filter_out)] = -1e6
+                    if total_scores.numel() == 0:
+                        total_scores = total_scores.view(0, int(scores.shape[1]))
+                    total_scores = torch.cat((total_scores, scores), dim=0)
                     ranks[b_begin:b_begin + batch_size] += torch.sum(
                         (scores >= targets).float(), dim=1
                     ).cpu()
@@ -131,7 +137,7 @@ class TKBCModel(nn.Module, ABC):
                     b_begin += batch_size
 
                 c_begin += chunk_size
-        return ranks
+        return ranks, total_scores
 
 
 

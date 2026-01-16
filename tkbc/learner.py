@@ -59,6 +59,14 @@ parser.add_argument(
     '--time_granularity', default=1, type=int, 
     help="Time granularity for time embeddings"
 )
+parser.add_argument(
+    '--learn', action='store_true', default=False,
+    help='learn'
+)
+parser.add_argument(
+    '--test', action='store_true', default=False,
+    help='test'
+)
 
 
 args = parser.parse_args()
@@ -193,16 +201,62 @@ def learn(model=args.model,
                 print("\t TRAIN: ", train)
             print("\t VALID : ", valid)
 
+    # model.load_state_dict(torch.load(os.path.join(PATH, modelname+'.pkl')))
+    # results = avg_both(*dataset.eval(model, 'test', -1))
+    # print("\n\nTEST : ", results)
+    # f = open(os.path.join(PATH, 'result.txt'), 'w+')
+    # f.write("\n\nTEST : ")
+    # f.write(str(results))
+    # f.close()
+
+
+
+
+def test(model=args.model,
+          dataset=args.dataset,
+          rank=args.rank,
+          learning_rate = args.learning_rate,
+          batch_size = args.batch_size,
+          emb_reg=args.emb_reg,
+          time_reg=args.time_reg,
+          time_granularity=args.time_granularity,
+         ):
+
+    root = 'results/'+ dataset +'/' + model
+    modelname = model
+    datasetname = dataset
+
+    ##restore model parameters and results
+    PATH=os.path.join(root,'rank{:.0f}/lr{:.4f}/batch{:.0f}/time_granularity{:02d}/emb_reg{:.5f}/time_reg{:.5f}/'.format(rank,learning_rate,batch_size, time_granularity, emb_reg, time_reg))
+
+    dataset = TemporalDataset(dataset)
+
+    sizes = dataset.get_shape()
+    model = {
+        'TeLM': TeLM(sizes, rank, no_time_emb=args.no_time_emb, time_granularity=time_granularity)
+    }[model]
+    model = model.cuda()
+
+
+    print("Start testing process: ", modelname, "on", datasetname, "using", "rank =", rank, "lr =", learning_rate, "emb_reg =", emb_reg, "time_reg =", time_reg, "time_granularity =", time_granularity)
+
     model.load_state_dict(torch.load(os.path.join(PATH, modelname+'.pkl')))
-    results = avg_both(*dataset.eval(model, 'test', -1))
-    print("\n\nTEST : ", results)
-    f = open(os.path.join(PATH, 'result.txt'), 'w+')
-    f.write("\n\nTEST : ")
-    f.write(str(results))
-    f.close()
+    # results = avg_both(*dataset.eval(model, 'test', -1))
+    # dataset.save_candidates('test', os.path.join(PATH, 'pred_kge.txt'))
+    #
+    # print("\n\nTEST : ", results)
+    # f = open(os.path.join(PATH, 'result.txt'), 'w+')
+    # f.write("\n\nTEST : ")
+    # f.write(str(results))
+    # f.close()
+
+    dataset.eval(model, 'infer', -1)
+    dataset.save_candidates('infer', os.path.join(PATH, '.txt'))
+    print("\n\n INFER : Done.")
 
 if __name__ == '__main__':
-
-    learn()
-
+    if args.learn:
+        learn()
+    if args.test:
+        test()
 

@@ -20,7 +20,7 @@ class TemporalDataset(object):
         self.root = Path(DATA_PATH) / name
 
         self.data = {}
-        for f in ['train', 'test', 'valid']:
+        for f in ['train', 'test', 'valid', 'infer']:
             in_file = open(str(self.root / (f + '.pickle')), 'rb')
             self.data[f] = pickle.load(in_file)
 
@@ -68,7 +68,7 @@ class TemporalDataset(object):
             self.to_skip: Dict[str, Dict[Tuple[int, int, int], List[int]]] = pickle.load(inp_f)
             inp_f.close()
 
-
+        self.scores = {}
         # If dataset has events, it's wikidata.
         # For any relation that has no beginning & no end:
         # add special beginning = end = no_timestamp, increase n_timestamps by one.
@@ -100,7 +100,7 @@ class TemporalDataset(object):
 
         mean_reciprocal_rank = {}
         hits_at = {}
-        
+        self.scores[split] = {}
         
         if self.interval: #for datasets YAGO11k and wikidata12k, q is numpy.array(str)
             examples = test
@@ -111,7 +111,7 @@ class TemporalDataset(object):
                     q[:, 0] = q[:, 2]
                     q[:, 2] = tmp
                     q[:, 1] = q[:, 1].astype('uint64')+self.n_predicates // 2
-                ranks = model.get_ranking(q, self.to_skip[m], batch_size=500,
+                ranks, self.scores[split][m] = model.get_ranking(q, self.to_skip[m], batch_size=500,
                                           year2id=self.time_dict)
                 mean_reciprocal_rank[m] = torch.mean(1. / ranks).item()
                 hits_at[m] = torch.FloatTensor((list(map(
@@ -130,7 +130,7 @@ class TemporalDataset(object):
                     q[:, 0] = q[:, 2]
                     q[:, 2] = tmp
                     q[:, 1] += self.n_predicates // 2
-                ranks = model.get_ranking(q, self.to_skip[m], batch_size=500)
+                ranks, self.scores[split][m] = model.get_ranking(q, self.to_skip[m], batch_size=500)
                 mean_reciprocal_rank[m] = torch.mean(1. / ranks).item()
                 hits_at[m] = torch.FloatTensor((list(map(
                     lambda x: torch.mean((ranks <= x).float()).item(),
@@ -138,6 +138,52 @@ class TemporalDataset(object):
                 ))))
 
         return mean_reciprocal_rank, hits_at
+
+
+    def save_candidates(self, split, score_file):
+        if split not in self.scores:
+            return
+
+        dir_map = {'rhs': 'sp', 'lhs': 'po'}
+        with open(score_file, 'w') as fw:
+            for i in range(len(self.data[split])):
+                entry = self.data[split][i]
+                for dr in dir_map:
+                    cands = self.scores[split][dr][i]
+                    cands = self.score_cands(cands)
+                    cands = {int(i) : float(cands[i]) for i in range(len(cands))}
+                    cands = dict(sorted(cands.items(), key=lambda item: item[1], reverse=True))
+                    cand_str_list = []
+                    for i in cands:
+                        cand_str_list.append('{}*{:.6f}'.format(i, cands[i]))
+                    fw.write('{}\t{}\t{}\t{}\t{}\n{}\n'.format(*entry, dir_map[dr], ';'.join(cand_str_list)))
+
+            fw.close()
+
+
+    def save_scores(self, split, score_file):
+        if split not in self.scores:
+            return
+
+        dir_map = {'rhs': 'sp', 'lhs': 'po'}
+        with open(score_file, 'w') as fw:
+            for i in range(len(self.data[split])):
+                entry = self.data[split][i]
+                for dr in dir_map:
+                    if dr == 'rhs':
+                        target = entry[2]
+                    else:
+                        target = entry[0]
+                    cands = self.scores[split][dr][i]
+                    cands = self.score_cands(cands)
+                    score = cands[int(target)]
+                    fw.write('{}\t{}\t{}\t{}\t{}\t{}\n'.format(*entry, dir_map[dr], score))
+
+            fw.close()
+
+
+    def score_cands(self, cands):
+        return torch.sigmoid(cands * 0.2).tolist()
 
 
 
