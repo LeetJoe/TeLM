@@ -237,21 +237,30 @@ def test(model=args.model,
     }[model]
     model = model.cuda()
 
-
     print("Start testing process: ", modelname, "on", datasetname, "using", "rank =", rank, "lr =", learning_rate, "emb_reg =", emb_reg, "time_reg =", time_reg, "time_granularity =", time_granularity)
 
     model.load_state_dict(torch.load(os.path.join(PATH, modelname+'.pkl')))
-    # results = avg_both(*dataset.eval(model, 'test', -1))
-    # dataset.save_candidates('test', os.path.join(PATH, 'pred_kge.txt'))
-    #
-    # print("\n\nTEST : ", results)
-    # f = open(os.path.join(PATH, 'result.txt'), 'w+')
-    # f.write("\n\nTEST : ")
-    # f.write(str(results))
-    # f.close()
+    results = avg_both(*dataset.eval(model, 'test', -1))
+    dataset.save_candidates('test', os.path.join(PATH, 'pred_kge.txt'))
 
-    dataset.eval(model, 'infer', -1)
-    dataset.save_candidates('infer', os.path.join(PATH, '.txt'))
+    print("\n\nTEST : ", results)
+    f = open(os.path.join(PATH, 'result.txt'), 'w+')
+    f.write("\n\nTEST : ")
+    f.write(str(results))
+    f.close()
+
+    if len(dataset.data['infer']) > 10000:
+        infer_data = dataset.data['infer'].copy()
+        append = False
+        for i in range(0, len(infer_data), 10000):
+            dataset.data['infer'] = infer_data[i:min(i+10000, len(infer_data))]
+            dataset.eval(model, 'infer', -1)
+            dataset.save_scores('infer', os.path.join(PATH, 'annotation.txt'), append)
+            if not append:
+                append = True
+    else:
+        dataset.eval(model, 'infer', -1)
+        dataset.save_scores('infer', os.path.join(PATH, 'annotation.txt'))
     print("\n\n INFER : Done.")
 
 if __name__ == '__main__':
