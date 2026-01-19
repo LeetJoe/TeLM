@@ -241,7 +241,7 @@ def test(model=args.model,
 
     model.load_state_dict(torch.load(os.path.join(PATH, modelname+'.pkl')))
     results = avg_both(*dataset.eval(model, 'test', -1))
-    dataset.save_candidates('test', os.path.join(PATH, 'pred_kge.txt'))
+    dataset.save_candidates('test', os.path.join(PATH, 'pred_kge.tsv'))
 
     print("\n\nTEST : ", results)
     f = open(os.path.join(PATH, 'result.txt'), 'w+')
@@ -252,12 +252,15 @@ def test(model=args.model,
     if len(dataset.data['infer']) > 10000:
         infer_data = dataset.data['infer'].copy()
         append = False
+        print()
         for i in range(0, len(infer_data), 10000):
             dataset.data['infer'] = infer_data[i:min(i+10000, len(infer_data))]
             dataset.eval(model, 'infer', -1)
             dataset.save_scores('infer', os.path.join(PATH, 'annotation.txt'), append)
             if not append:
                 append = True
+
+            print("INFERING : Progress {}/{}...".format(min(i+10000, len(infer_data)), len(infer_data)), end='\r')
     else:
         dataset.eval(model, 'infer', -1)
         dataset.save_scores('infer', os.path.join(PATH, 'annotation.txt'))

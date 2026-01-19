@@ -67,6 +67,8 @@ def process_iteration():
     if os.path.exists(found_file):
         with open(found_file, 'r') as fr:
             for line in fr.readlines():
+                if len(line.strip()) == 0:
+                    continue
                 line_split = line.strip().split('\t')
                 found_data.append([int(i) for i in line_split[:4]])
             fr.close()

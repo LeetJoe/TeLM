@@ -69,6 +69,7 @@ class TemporalDataset(object):
             inp_f.close()
 
         self.scores = {}
+        self.ranks = {}
         # If dataset has events, it's wikidata.
         # For any relation that has no beginning & no end:
         # add special beginning = end = no_timestamp, increase n_timestamps by one.
@@ -101,6 +102,7 @@ class TemporalDataset(object):
         mean_reciprocal_rank = {}
         hits_at = {}
         self.scores[split] = {}
+        self.ranks[split] = {}
         
         if self.interval: #for datasets YAGO11k and wikidata12k, q is numpy.array(str)
             examples = test
@@ -114,6 +116,7 @@ class TemporalDataset(object):
                 ranks, scores = model.get_ranking(q, self.to_skip[m], batch_size=500,
                                           year2id=self.time_dict)
                 self.scores[split][m] = scores.to('cpu')
+                self.ranks[split][m] = ranks.to('cpu')
                 mean_reciprocal_rank[m] = torch.mean(1. / ranks).item()
                 hits_at[m] = torch.FloatTensor((list(map(
                     lambda x: torch.mean((ranks <= x).float()).item(),
@@ -133,6 +136,7 @@ class TemporalDataset(object):
                     q[:, 1] += self.n_predicates // 2
                 ranks, scores = model.get_ranking(q, self.to_skip[m], batch_size=500)
                 self.scores[split][m] = scores.to('cpu')
+                self.ranks[split][m] = ranks.to('cpu')
                 mean_reciprocal_rank[m] = torch.mean(1. / ranks).item()
                 hits_at[m] = torch.FloatTensor((list(map(
                     lambda x: torch.mean((ranks <= x).float()).item(),
@@ -142,12 +146,12 @@ class TemporalDataset(object):
         return mean_reciprocal_rank, hits_at
 
 
-    def save_candidates(self, split, score_file):
+    def save_candidates(self, split, cand_file):
         if split not in self.scores:
             return
 
         dir_map = {'rhs': 'sp', 'lhs': 'po'}
-        with open(score_file, 'w') as fw:
+        with open(cand_file, 'w') as fw:
             for i in range(len(self.data[split])):
                 entry = self.data[split][i]
                 for dr in dir_map:
@@ -158,7 +162,9 @@ class TemporalDataset(object):
                     cand_str_list = []
                     for i in cands:
                         cand_str_list.append('{}*{:.6f}'.format(i, cands[i]))
-                    fw.write('{}\t{}\t{}\t{}\t{}\n{}\n'.format(*entry, dir_map[dr], ';'.join(cand_str_list)))
+
+                    rank = int(self.ranks[split][dr][i])
+                    fw.write('{}\t{}\t{}\t{}\t{}\t{}\n{}\n'.format(*entry, dir_map[dr], rank, ';'.join(cand_str_list)))
 
             fw.close()
 
@@ -185,7 +191,8 @@ class TemporalDataset(object):
 
 
     def score_cands(self, cands):
-        return torch.sigmoid(cands * 0.2).tolist()
+        # return torch.sigmoid(cands * 0.2).tolist()
+        return cands.tolist()
 
 
 

@@ -108,6 +108,10 @@ class TKBCModel(nn.Module, ABC):
                     assert not torch.any(torch.isinf(targets)), "inf targets"
                     assert not torch.any(torch.isnan(targets)), "nan targets"
 
+                    if total_scores.numel() == 0:
+                        total_scores = torch.zeros(len(queries), int(scores.shape[1])).cuda()
+                    total_scores[b_begin:b_begin + batch_size] += scores
+
                     # set filtered and true scores to -1e6 to be ignored
                     # take care that scores are chunked
                     filter_out = []
@@ -127,9 +131,6 @@ class TKBCModel(nn.Module, ABC):
                             scores[i, torch.LongTensor(filter_in_chunk)] = -1e6
                         else:
                             scores[i, torch.LongTensor(filter_out)] = -1e6
-                    if total_scores.numel() == 0:
-                        total_scores = total_scores.view(0, int(scores.shape[1]))
-                    total_scores = torch.cat((total_scores, scores), dim=0)
                     ranks[b_begin:b_begin + batch_size] += torch.sum(
                         (scores >= targets).float(), dim=1
                     ).cpu()
