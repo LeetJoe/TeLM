@@ -157,11 +157,11 @@ class TemporalDataset(object):
                 for dr in dir_map:
                     cands = self.scores[split][dr][i]
                     cands = self.score_cands(cands)
-                    cands = {int(i) : float(cands[i]) for i in range(len(cands))}
+                    cands = {int(j) : float(cands[j]) for j in range(len(cands))}
                     cands = dict(sorted(cands.items(), key=lambda item: item[1], reverse=True))
                     cand_str_list = []
-                    for i in cands:
-                        cand_str_list.append('{}*{:.6f}'.format(i, cands[i]))
+                    for j in cands:
+                        cand_str_list.append('{}*{:.6f}'.format(j, cands[j]))
 
                     rank = int(self.ranks[split][dr][i])
                     fw.write('{}\t{}\t{}\t{}\t{}\t{}\n{}\n'.format(*entry, dir_map[dr], rank, ';'.join(cand_str_list)))
@@ -191,8 +191,7 @@ class TemporalDataset(object):
 
 
     def score_cands(self, cands):
-        # return torch.sigmoid(cands * 0.2).tolist()
-        return cands.tolist()
+        return torch.sigmoid(cands * 0.2).tolist()
 
 
 
