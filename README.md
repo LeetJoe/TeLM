@@ -32,9 +32,9 @@ This will create the files required to compute the filtered metrics.
 In order to reproduce the results of TeLM on the four datasets in the paper, go to the tkbc/ folder and run the following commands
 
 ```
-python learner.py --dataset ICEWS14 --model TeLM --rank 2000 --emb_reg 0.0075 --time_reg 0.01 
+python learner.py --dataset ICEWS14 --model TeLM --rank 2000 --emb_reg 0.0075 --time_reg 0.01 --learn --test
 
-python learner.py --dataset ICEWS05-15 --model TeLM --rank 2000 --emb_reg 0.0025 --time_reg 0.1
+python learner.py --dataset ICEWS05-15 --model TeLM --rank 2000 --emb_reg 0.0025 --time_reg 0.1 --learn --test
 
 python learner.py --dataset yago11k --model TeLM --rank 2000 --emb_reg 0.025 --time_reg 0.001
 

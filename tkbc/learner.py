@@ -256,14 +256,14 @@ def test(model=args.model,
         for i in range(0, len(infer_data), 10000):
             dataset.data['infer'] = infer_data[i:min(i+10000, len(infer_data))]
             dataset.eval(model, 'infer', -1)
-            dataset.save_scores('infer', os.path.join(PATH, 'annotation.txt'), append)
+            dataset.save_scores('infer', os.path.join(PATH, 'annotation.tsv'), append)
             if not append:
                 append = True
 
             print("INFERING : Progress {}/{}...".format(min(i+10000, len(infer_data)), len(infer_data)), end='\r')
     else:
         dataset.eval(model, 'infer', -1)
-        dataset.save_scores('infer', os.path.join(PATH, 'annotation.txt'))
+        dataset.save_scores('infer', os.path.join(PATH, 'annotation.tsv'))
     print("\n\n INFER : Done.")
 
 if __name__ == '__main__':
